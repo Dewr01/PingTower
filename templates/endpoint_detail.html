@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<section>
+  <h2 id="ep-title">Endpoint <span id="endpoint-id-display">{{ endpoint_id }}</span></h2>
+  <div id="endpoint-data" data-endpoint-id="{{ endpoint_id }}"></div>
+  <canvas id="rtChart" height="100"></canvas>
+  <div id="history"></div>
+</section>
+<script>
+// БЕЗОПАСНОЕ получение endpointId из data-атрибута
+const endpointData = document.getElementById('endpoint-data');
+const endpointId = parseInt(endpointData.dataset.endpointId);
+const token = localStorage.getItem("token") || "";
+
+async function loadEndpoint(){
+  const r = await fetch(`/api/endpoints/${endpointId}`, { headers: { "Authorization": "Bearer " + token }});
+  if (!r.ok) {
+    console.error("Failed to load endpoint");
+    return;
+  }
+  const ep = await r.json();
+
+  // БЕЗОПАСНОЕ обновление текста
+  const titleElement = document.getElementById("ep-title");
+  titleElement.innerText = `${ep.name} (${ep.check_type})`;
+}
+
+async function loadHistory(){
+  const r = await fetch(`/api/history/${endpointId}?limit=200`, { headers: { "Authorization": "Bearer " + token }});
+  if (!r.ok) {
+    console.error("Failed to load history");
+    return;
+  }
+  const data = await r.json();
+  const labels = data.map(x => new Date(x.timestamp));
+  const resp = data.map(x => x.response_time_ms || 0);
+  const ok = data.map(x => x.ok ? 1 : 0);
+  renderChart(labels.reverse(), resp.reverse(), ok.reverse());
+}
+
+let chart;
+function renderChart(labels, resp, ok){
+  if(chart){ chart.destroy(); }
+  const ctx = document.getElementById('rtChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: 'Response ms', data: resp, yAxisID: 'y' },
+        { label: 'UP(1)/DOWN(0)', data: ok, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      stacked: false,
+      scales: {
+        y: { type: 'linear', position: 'left' },
+        y1:{ type: 'linear', position: 'right', min: 0, max: 1, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+}
+
+// Инициализация
+loadEndpoint();
+loadHistory();
+
+// WebSocket соединение
+const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+ws.onmessage = (ev) => {
+  try {
+    const m = JSON.parse(ev.data);
+    if(m.endpoint_id === endpointId){
+      loadEndpoint();
+      loadHistory();
+    }
+  } catch (e) {
+    console.error("WebSocket message error:", e);
+  }
+};
+
+// Обработка ошибок WebSocket
+ws.onerror = (error) => {
+  console.error("WebSocket error:", error);
+};
+
+ws.onclose = () => {
+  console.log("WebSocket connection closed");
+};
+</script>
+{% endblock %}

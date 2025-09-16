@@ -1,0 +1,36 @@
+# Ignore VCS
+.git
+.gitignore
+
+# Ignore Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore venv
+.venv
+venv
+env
+
+# Ignore local config
+.env
+*.env.local
+
+# Ignore test artifacts
+.pytest_cache
+.coverage
+htmlcov/
+.tox/
+
+# Ignore editor/OS stuff
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+
+# Ignore build/dist
+dist/
+build/
+.eggs/
+*.egg-info/

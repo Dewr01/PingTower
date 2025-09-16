@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: clickhouse, namespace: pingtower }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: clickhouse } }
+  template:
+    metadata: { labels: { app: clickhouse } }
+    spec:
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:24.7
+          ports:
+            - { containerPort: 9000, name: native }
+            - { containerPort: 8123, name: http }
+          resources: { requests: { cpu: "250m", memory: "512Mi" } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: clickhouse, namespace: pingtower }
+spec:
+  selector: { app: clickhouse }
+  ports:
+    - { port: 9000, targetPort: 9000, name: native }
+    - { port: 8123, targetPort: 8123, name: http }
